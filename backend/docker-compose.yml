@@ -1,0 +1,91 @@
+version: "3.9"
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ASFS Full Stack — Docker Compose
+# Services: API server · PostgreSQL · pgAdmin
+# ══════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── PostgreSQL database ──────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: asfs_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-asfs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-asfs_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-asfs_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-asfs}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asfs_net
+
+  # ── ASFS FastAPI backend ─────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: asfs_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-asfs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-asfs_secret}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-asfs_db}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WORKERS: ${WORKERS:-4}
+      YOLO_MODEL_PATH: /app/models/yolov8_crop_disease.pt
+      YOLO_CONFIDENCE_THRESHOLD: ${YOLO_CONF:-0.45}
+      DEBUG: "false"
+    volumes:
+      - ./models:/app/models:ro          # mount pre-trained YOLO weights
+      - api_logs:/app/logs
+    ports:
+      - "8000:8000"
+    networks:
+      - asfs_net
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── pgAdmin (optional — dev/ops UI) ─────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: asfs_pgadmin
+    restart: unless-stopped
+    profiles: ["dev"]              # only starts with: docker compose --profile dev up
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@asfs.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    networks:
+      - asfs_net
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  api_logs:
+
+networks:
+  asfs_net:
+    driver: bridge

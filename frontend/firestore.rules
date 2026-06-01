@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net default catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity validation functions
+    function isValidFarmer(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'org', 'location', 'createdAt'])
+        && data.keys().size() == 6
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 128
+        && data.org is string && data.org.size() >= 1 && data.org.size() <= 128
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTelemetry(data) {
+      return data.keys().hasAll(['temp', 'humidity', 'wind', 'solar', 'soilPH', 'updatedAt'])
+        && data.keys().size() == 6
+        && data.temp is number
+        && data.humidity is number
+        && data.wind is number
+        && data.solar is number
+        && data.soilPH is number
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidZone(data, zoneId) {
+      return data.keys().hasAll(['id', 'nameAr', 'nameEn', 'total', 'healthy', 'infected', 'dead', 'moisture', 'temp', 'irrigation', 'updatedAt'])
+        && data.keys().size() == 11
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.id == zoneId
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 128
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 128
+        && data.total is int && data.total >= 0
+        && data.healthy is int && data.healthy >= 0
+        && data.infected is int && data.infected >= 0
+        && data.dead is int && data.dead >= 0
+        && data.moisture is number && data.moisture >= 0.0 && data.moisture <= 100.0
+        && data.temp is number
+        && data.irrigation is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLog(data) {
+      return data.keys().hasAll(['msg', 'color', 'timestamp', 'createdAt'])
+        && data.keys().size() == 4
+        && data.msg is string && data.msg.size() >= 1 && data.msg.size() <= 512
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 64
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppKeys(data) {
+      return data.keys().hasAll(['satWeatherKey', 'aiApiKey', 'trainModelUrl', 'updatedAt'])
+        && data.keys().size() == 4
+        && data.satWeatherKey is string && data.satWeatherKey.size() <= 512
+        && data.aiApiKey is string && data.aiApiKey.size() <= 512
+        && data.trainModelUrl is string && data.trainModelUrl.size() <= 512
+        && data.updatedAt is timestamp;
+    }
+
+    // Rules Mapping
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) 
+        && isValidFarmer(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time;
+      
+      allow update: if isOwner(userId)
+        && isValidFarmer(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      
+      allow delete: if isOwner(userId);
+
+      // Sub-collections path matching and isolating
+      match /telemetry/main {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidTelemetry(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
+
+      match /zones/{zoneId} {
+        allow read: if isOwner(userId) && isValidId(zoneId);
+        allow create: if isOwner(userId) && isValidId(zoneId)
+          && isValidZone(request.resource.data, zoneId)
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(zoneId)
+          && isValidZone(request.resource.data, zoneId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && isValidId(zoneId);
+      }
+
+      match /logs/{logId} {
+        allow read: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId)
+          && isValidLog(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /config/keys {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidAppKeys(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

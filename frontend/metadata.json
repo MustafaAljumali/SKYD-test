@@ -1,0 +1,6 @@
+{
+  "name": "Skyd",
+  "description": "منصة سكاي الزراعية الرقمية الذكية - إدارة المزارع باستخدام الذكاء الاصطناعي والاستشعار عن بعد",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

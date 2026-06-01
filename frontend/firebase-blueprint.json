@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Farmer": {
+      "title": "Farmer Profile",
+      "description": "Information about the farmer and their organization",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "org": { "type": "string" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "org", "location"]
+    },
+    "Telemetry": {
+      "title": "Farm Telemetry",
+      "description": "Factual telemetry sensor readings for the farm",
+      "type": "object",
+      "properties": {
+        "temp": { "type": "number" },
+        "humidity": { "type": "number" },
+        "wind": { "type": "number" },
+        "solar": { "type": "number" },
+        "soilPH": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["temp", "humidity", "wind", "solar", "soilPH"]
+    },
+    "Zone": {
+      "title": "Agricultural Zone",
+      "description": "A customized physical field zone or crop block",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nameAr": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "total": { "type": "number" },
+        "healthy": { "type": "number" },
+        "infected": { "type": "number" },
+        "dead": { "type": "number" },
+        "moisture": { "type": "number" },
+        "temp": { "type": "number" },
+        "irrigation": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "total", "healthy", "infected", "dead", "moisture", "temp", "irrigation"]
+    },
+    "Log": {
+      "title": "Compliance Log",
+      "description": "A factual activity audit log entries",
+      "type": "object",
+      "properties": {
+        "msg": { "type": "string" },
+        "color": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["msg", "color", "timestamp", "createdAt"]
+    },
+    "AppKeys": {
+      "title": "Satellite & Model Config Keys",
+      "description": "Protected external API and satellite model credentials",
+      "type": "object",
+      "properties": {
+        "satWeatherKey": { "type": "string" },
+        "aiApiKey": { "type": "string" },
+        "trainModelUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["satWeatherKey", "aiApiKey", "trainModelUrl"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "Farmer",
+      "description": "Stores organizational profile details"
+    },
+    "/users/{userId}/telemetry/main": {
+      "schema": "Telemetry",
+      "description": "Stores real atmospheric telemetry from the farm"
+    },
+    "/users/{userId}/zones/{zoneId}": {
+      "schema": "Zone",
+      "description": "Stores individual agricultural physical zones/crop blocks"
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": "Log",
+      "description": "Stores audit tracks and compliance logs"
+    },
+    "/users/{userId}/config/keys": {
+      "schema": "AppKeys",
+      "description": "Stores satellite / model configuration credentials"
+    }
+  }
+}
